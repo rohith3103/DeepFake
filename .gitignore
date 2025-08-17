@@ -1,0 +1,30 @@
+# Python caches
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+env/
+.env
+
+# User uploads and data
+uploads/
+data/
+
+# Instance folder for Flask/Django
+instance/
+
+# Ignore Git for Windows installation files
+bin/
+cmd/
+dev/
+etc/
+mingw64/
+usr/
+tmp/
+git-bash.exe
+git-cmd.exe
+LICENSE
+ReleaseNotes
+post-install.bat
+unins000.*

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Image Deepfake Result</title>
+</head>
+<body>
+    <h1>Deepfake Detection - Image</h1>
+    <img src="{{ url_for('static', filename='uploads/' + filename) }}" width="300">
+    <h2>Result: {{ result }}</h2>
+    <h3>Heatmap:</h3>
+    <img src="{{ heatmap }}" width="300">
+</body>
+</html>

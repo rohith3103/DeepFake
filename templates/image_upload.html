@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Image Deepfake Detection</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h2>Upload an Image</h2>
+    <form method="post" enctype="multipart/form-data">
+        <input type="file" name="file">
+        <button type="submit">Upload</button>
+    </form>
+    {% if result %}
+        <h3>Prediction: {{ result }}</h3>
+        <img src="{{ heatmap }}" width="300">
+    {% endif %}
+</body>
+</html>

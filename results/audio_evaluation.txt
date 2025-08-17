@@ -1,0 +1,2 @@
+Validation Loss: 0.0215
+Validation Accuracy: 99.36%

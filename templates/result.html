@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Deepfake Detection Result</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="content">
+  <h1>Deepfake Detection Result</h1>
+
+  <p><strong>File:</strong> {{ file }}</p>
+
+  {% if confidence is not none %}
+    <p><strong>Result:</strong> {{ result }} (Confidence: {{ (confidence*100)|round(2) }}%)</p>
+  {% else %}
+    <p><strong>Result:</strong> {{ result }}</p>
+  {% endif %}
+
+  {% if original_media == "video" %}
+    <h3>Original Video</h3>
+    <video width="640" height="360" controls>
+      <source src="{{ url_for('static', filename='uploads/' ~ file) }}" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <h3>Processed Montage</h3>
+    <img src="{{ heatmap }}" alt="Montage" class="result-media">
+
+  {% elif original_media == "audio" %}
+    <h3>Original Audio</h3>
+    <audio controls>
+      <source src="{{ url_for('static', filename='uploads/' ~ file) }}" type="audio/mpeg">
+      Your browser does not support the audio element.
+    </audio>
+    <h3>Spectrogram</h3>
+    <img src="{{ heatmap }}" alt="Spectrogram" class="result-media">
+
+  {% else %}
+    <h3>Original Image</h3>
+    <img src="{{ url_for('static', filename='uploads/' ~ file) }}" alt="Original Image" class="result-media">
+    <h3>Overlay Visualization</h3>
+    <img src="{{ heatmap }}" alt="Overlay" class="result-media">
+  {% endif %}
+
+  <br><br>
+  <a href="{{ url_for('index') }}">Back to Home</a>
+</div>
+</body>
+</html>

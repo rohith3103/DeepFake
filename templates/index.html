@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Deepfake Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Deepfake Detection</h1>
+        <p>Select file type to upload:</p>
+        <a href="{{ url_for('upload_image') }}" class="button">Image</a>
+        <a href="{{ url_for('upload_audio') }}" class="button">Audio</a>
+        <a href="{{ url_for('upload_video') }}" class="button">Video</a>
+    </div>
+</body>
+</html>
