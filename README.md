@@ -1,264 +1,144 @@
-# DeepFake Detection System (Video, Image & Audio)
+# DeepFake Detection System (Image, Video & Audio)
 
-Detect manipulated media (deepfakes) with a multi-modal deep learning pipeline covering **videos**, **images**, and **audio**. The system combines spatial, temporal, and acoustic cues, and includes visual explanations (heatmaps) for transparency.
-
-> **Note on data:** This repository includes a **small sample dataset** for quick testing. For the **full dataset**, **contact:** [rohithreddy3103@gmail.com](mailto:rohithreddy3103@gmail.com).
+A multi-modal deepfake detection system built with **PyTorch**, **OpenCV**, and **Flask** supporting **image**, **video**, and **audio** manipulation detection through a web interface and standalone Python scripts.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-* **Video deepfake detection** using frame-level CNN features aggregated over time
-* **Image forensics** with **heatmap** visualizations for explainability
-* **Audio tamper detection** via **spectrogram** analysis
-* End-to-end **PyTorch** training & **Flask** inference server
-* Reproducible data pipelines, metrics, and evaluation scripts
-
-Architecture highlights and performance reflect the original implementation (ResNeXt + BiLSTM; >92% accuracy on internal validation).&#x20;
+- **Image Deepfake Detection (`image_detection.py`)**: Uses a `resnext50_32x4d` backbone with a binary classification head (`models/deepfake_model_images.pth`) and OpenCV Haar cascade face detection (`haarcascades/haarcascade_frontalface_default.xml`). Outputs classification (`Real` / `Fake`), confidence score, and an annotated overlay image saved to `static/overlay_<filename>.jpg`.
+- **Video Deepfake Detection (`video_detection.py`)**: Combines a `resnext50_32x4d` CNN frame feature extractor with a 1-layer LSTM (`hidden_size=2048`) (`models/deepfake_model_video_20.pt`). Samples frames across the video (`num_frames=20` by default), detects faces via Haar cascade, and saves a frame montage to `static/montage_<filename>.jpg`.
+- **Audio Deepfake Detection (`audio_detection.py`)**: Converts audio waveforms to Mel spectrograms (`n_mels=64`, `n_fft=400`) via `torchaudio`, classifies them using the audio CNN model (`audio_model.py`, checkpoint `models/deepfake_model_audio.pth`), and saves spectrogram visualizations with `matplotlib`.
+- **Web Interface (`app.py`)**: Flask server accepting uploads up to 50 MB (`.png`, `.jpg`, `.jpeg`, `.wav`, `.mp3`, `.mp4`) with dedicated routes for each modality.
+- **Included Checkpoints (`models/`)**: Pretrained model weights for image, audio, and video variants are included in the repository.
 
 ---
 
-## 🧠 Model Overview
+## Models & Architecture
 
-### Multi-Modal Pipeline
+| Modality | Inference Script | Model Architecture | Checkpoint Path |
+| --- | --- | --- | --- |
+| **Image** | `image_detection.py` | `torchvision.models.resnext50_32x4d` + `Linear(in_features, 1)` | `models/deepfake_model_images.pth` |
+| **Video** | `video_detection.py` | `resnext50_32x4d` CNN + 1-layer LSTM (`hidden_size=2048`) + `Linear(2048, 1)` | `models/deepfake_model_video_20.pt` |
+| **Audio** | `audio_detection.py` | Mel-spectrogram 2D CNN (`audio_model.py`) | `models/deepfake_model_audio.pth` |
 
-* **Spatial encoder (Images/Frames):** `ResNeXt` extracts robust features from faces/frames.
-* **Temporal model (Videos):** **Bi-LSTM** captures frame-to-frame inconsistencies.
-* **Audio branch:** Mel-spectrograms → CNN classifier for voice artifacts.
-* **Fusion (optional):** Late fusion of video/image/audio probabilities for a unified score.
-* **Explainability:** Grad-CAM (images/frames) and saliency overlays; spectrogram highlight masks.
-
-> Original project integrated a **ResNeXt CNN** with **Bi-LSTM**, plus **heatmaps** for images and **spectrogram** analysis for audio; the end-to-end system achieved **\~92.5%** accuracy in testing.&#x20;
-
----
-
-## 📦 Tech Stack
-
-* **Core:** Python, **PyTorch**, TorchVision, NumPy, OpenCV
-* **Serving:** **Flask** API for local/remote inference
-* **Utils:** FFmpeg (frame extraction), Librosa (audio), scikit-learn (metrics), Matplotlib (viz)
+Additional model definition modules in the repository:
+- `model.py`: Defines `CustomImageModel` (custom stem + ResNet50 blocks), `AudioDeepfakeModel` (2-layer Conv2d CNN for `(1, 64, 100)` Mel spectrograms), and `VideoDeepfakeModel` (ResNet18 + 1-layer LSTM, `hidden_size=256`).
+- `image_model.py`: Image model helper module.
+- `audio_model.py`: Audio model helper module used by `audio_detection.py`.
 
 ---
 
-## 📁 Dataset
+## Web App Routes (`app.py`)
 
-This repo ships with a **minimal sample dataset** (a few real/fake examples) to verify the pipeline quickly.
-
-* **Full training sources used in the original project:**
-
-  * FaceForensics++ (video/image)
-  * DFDC (video)
-    *(Use your own licensed copies; this repo does not redistribute them.)*&#x20;
-
-**Request full dataset access / scripts:** **[rohithreddy3103@gmail.com](mailto:rohithreddy3103@gmail.com)**.
-
-### Expected Directory Structure
-
-```
-data/
-  sample/
-    video/
-      real/*.mp4
-      fake/*.mp4
-    image/
-      real/*.jpg
-      fake/*.jpg
-    audio/
-      real/*.wav
-      fake/*.wav
-  full/                # (user-provided; not tracked)
-      video/...
-      image/...
-      audio/...
-```
+| Route | Methods | Description |
+| --- | --- | --- |
+| `/` | `GET` | Renders the home page (`templates/index.html`) |
+| `/upload/image` | `GET`, `POST` | Runs `process_image(..., threshold=0.6)` and renders `templates/result.html` |
+| `/upload/audio` | `GET`, `POST` | Runs `process_audio(..., threshold=0.6)` and renders `templates/result.html` |
+| `/upload/video` | `GET`, `POST` | Accepts `num_frames` (default `20`), runs `process_video(..., num_frames=num_frames, threshold=0.6)`, and renders `templates/result.html` |
 
 ---
 
-## ⚙️ Setup
+## Repository Structure
 
-```bash
-# 1) Create env
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-
-# 2) Install deps
-pip install -r requirements.txt
-
-# 3) (Optional) Install system tools
-# FFmpeg for frame extraction, required by video pipeline
+```text
+DeepFake/
+├── app.py                        # Flask web application (image, audio, video upload routes)
+├── image_detection.py            # Image inference & face bounding-box overlay
+├── video_detection.py            # Video frame sampling, CNN+LSTM inference & montage generation
+├── audio_detection.py            # Audio Mel-spectrogram inference & visualization
+├── model.py                      # Shared PyTorch model definitions
+├── image_model.py                # Image model module
+├── audio_model.py                # Audio model module
+├── video_model.py                # Video model module
+├── train.py                      # Training script
+├── train_images.py               # Image model training
+├── train_images_resume.py        # Resume image model training
+├── train_videos.py               # Video model training
+├── train_videos_advanced.py      # Extended video model training
+├── train_videos_finetune.py      # Video model fine-tuning
+├── train_videos_quick.py         # Quick video training script
+├── train_audios.py               # Audio model training
+├── train_audios_advanced.py      # Extended audio model training
+├── train_audios_full.py          # Full audio model training
+├── evaluate.py                   # Image model evaluation (saves confusion matrix & ROC curve)
+├── evaluate_video.py             # Video model evaluation
+├── evaluate_video_plots.py       # Video evaluation plots
+├── ensemble_evaluate_video.py    # Ensemble video evaluation
+├── evaluate_audio.py             # Audio model evaluation
+├── generate_test_data.py         # Test data generation helper
+├── haarcascades/                 # OpenCV Haar cascade XML for face detection
+├── models/                       # Saved model checkpoints (.pth / .pt)
+│   ├── audio_model.pth
+│   ├── deepfake_model_audio.pth
+│   ├── deepfake_model_images.pth
+│   ├── deepfake_model_video_10.pt
+│   ├── deepfake_model_video_20.pt
+│   ├── deepfake_model_video_40.pt
+│   └── deepfake_model_video_quick.pth
+├── results/                      # Saved evaluation outputs
+├── static/                       # Static assets, uploads & generated overlays/plots
+├── templates/                    # Flask HTML templates
+└── requirements.txt              # Python dependencies
 ```
 
 ---
 
-## ▶️ Quick Start (Inference)
+## Setup & Installation
 
-### 1) Run the Flask API
+1. **Create a virtual environment and install dependencies**
+   ```bash
+   python -m venv venv
+   source venv/bin/activate   # Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
 
+Key pinned libraries from `requirements.txt`: `torch==2.6.0`, `torchvision==0.21.0`, `torchaudio==2.6.0`, `Flask==2.2.5`, `opencv-python==4.11.0.86`, `librosa==0.10.2.post1`, `timm==1.0.15`, `transformers==4.48.3`, `efficientnet_pytorch==0.7.1`, `scikit-learn==1.6.1`, `matplotlib==3.10.1`, `seaborn==0.13.2`, `pillow==10.4.0`, `numpy==1.26.4`, `moviepy==2.1.2`, `pydub==0.25.1`, `soundfile==0.13.1`, `gunicorn==23.0.0`.
+
+---
+
+## Usage
+
+### Run the Flask Web Application
 ```bash
 python app.py
 ```
+By default, Flask starts in debug mode (`app.run(debug=True)`). Open the local server at port `5000` in your browser to upload images, audio clips, or videos.
 
-* Starts a local server (default: `http://127.0.0.1:5000`).
-* Endpoints:
+### Run Inference Scripts Directly
+```bash
+python image_detection.py
+python video_detection.py
+python audio_detection.py
+```
+*(Update the sample input paths inside `__main__` if you do not have local test files under `data/`.)*
 
-  * `POST /predict/video`  → JSON score + class
-  * `POST /predict/image`  → JSON + heatmap path
-  * `POST /predict/audio`  → JSON + spectrogram viz path
-
-Examples:
+### Training & Evaluation Scripts
+Datasets are not stored in this repository. For example, `evaluate.py` expects validation images under `data/images/val` (organized into class subfolders) and writes `static/confusion_matrix.jpg` and `static/roc_curve.jpg`.
 
 ```bash
-curl -F "file=@data/sample/video/fake/demo.mp4" http://127.0.0.1:5000/predict/video
-curl -F "file=@data/sample/image/real/001.jpg"  http://127.0.0.1:5000/predict/image
-curl -F "file=@data/sample/audio/fake/001.wav"  http://127.0.0.1:5000/predict/audio
+# Evaluation
+python evaluate.py
+python evaluate_video.py
+python evaluate_video_plots.py
+python ensemble_evaluate_video.py
+python evaluate_audio.py
+
+# Training
+python train_images.py
+python train_images_resume.py
+python train_videos.py
+python train_videos_advanced.py
+python train_videos_finetune.py
+python train_videos_quick.py
+python train_audios.py
+python train_audios_advanced.py
+python train_audios_full.py
 ```
 
 ---
 
-## 🏋️ Training
+## License
 
-### 1) Prepare data
-
-```bash
-python tools/prepare_video.py --src /path/to/videos --out data/full/video --extract-fps 5
-python tools/prepare_image.py --src /path/to/images --out data/full/image
-python tools/prepare_audio.py --src /path/to/audio --out data/full/audio
-```
-
-### 2) Train branches
-
-```bash
-# Image branch (ResNeXt)
-python train_image.py \
-  --data data/full/image \
-  --arch resnext50_32x4d \
-  --epochs 30 --batch-size 32 --lr 3e-4 \
-  --out runs/image_resnext
-
-# Video branch (ResNeXt + BiLSTM)
-python train_video.py \
-  --frames data/full/video \
-  --cnn resnext50_32x4d --lstm-hidden 256 --lstm-layers 2 \
-  --epochs 20 --batch-size 8 --lr 1e-4 \
-  --out runs/video_temporal
-
-# Audio branch (Spectrogram CNN)
-python train_audio.py \
-  --data data/full/audio \
-  --epochs 25 --batch-size 32 --lr 3e-4 \
-  --out runs/audio_cnn
-```
-
-### 3) (Optional) Fusion
-
-```bash
-python fuse.py \
-  --image runs/image_resnext/best.ckpt \
-  --video runs/video_temporal/best.ckpt \
-  --audio runs/audio_cnn/best.ckpt \
-  --out runs/fusion
-```
-
----
-
-## ✅ Evaluation & Metrics
-
-```bash
-python eval_image.py  --ckpt runs/image_resnext/best.ckpt  --data data/full/image
-python eval_video.py  --ckpt runs/video_temporal/best.ckpt --frames data/full/video
-python eval_audio.py  --ckpt runs/audio_cnn/best.ckpt      --data data/full/audio
-python eval_fusion.py --ckpt runs/fusion/best.ckpt         --lists lists/test_all.txt
-```
-
-* Reports: Accuracy, Precision/Recall/F1, ROC-AUC, Confusion Matrix
-* **Reference performance:** \~**92.5%** accuracy in internal tests (varied by split and corruption level).&#x20;
-
----
-
-## 🗂️ Repo Structure
-
-```
-.
-├─ app.py                    # Flask API
-├─ models/
-│   ├─ image_resnext.py
-│   ├─ video_resnext_bilstm.py
-│   └─ audio_cnn.py
-├─ train_image.py            # Training scripts
-├─ train_video.py
-├─ train_audio.py
-├─ fuse.py
-├─ eval_image.py             # Evaluation scripts
-├─ eval_video.py
-├─ eval_audio.py
-├─ eval_fusion.py
-├─ tools/
-│   ├─ prepare_video.py      # Frame extraction, face crop, align
-│   ├─ prepare_image.py
-│   └─ prepare_audio.py      # Mel-spectrograms, CMVN
-├─ explain/
-│   ├─ gradcam.py            # Heatmaps
-│   └─ spec_viz.py           # Spectrogram overlays
-├─ data/
-│   └─ sample/               # Tiny sample for smoke tests
-└─ requirements.txt
-```
-
----
-
-## 🔍 Explainability
-
-* **Images/Video frames:** Grad-CAM overlays to highlight manipulated facial regions.
-* **Audio:** Regions of interest highlighted on Mel-spectrograms for tampering cues.
-
-Artifacts are saved under `runs/*/viz/` during eval/inference.
-
----
-
-## 🛣️ Roadmap
-
-* [ ] Expand dataset loaders (DFDC variants, Celeb-DF)
-* [ ] Robustness tests (compression, scaling, color jitter)
-* [ ] Lightweight mobile model export (ONNX/TorchScript)
-* [ ] Stream inference (webcam RTSP)
-* [ ] Improved calibration & thresholding for deployment
-
----
-
-## ❓ FAQ
-
-**Q: Does this repo contain full datasets?**
-A: No—only a **small sample** for testing. For full datasets or prepared splits, **email**: **[rohithreddy3103@gmail.com](mailto:rohithreddy3103@gmail.com)**.
-
-**Q: Can I run only one modality?**
-A: Yes. Each branch (image/video/audio) can be trained and used independently.
-
-**Q: What about licensing of third-party datasets?**
-A: Please obtain and follow the licenses/Terms of Use of datasets like FaceForensics++ and DFDC independently.
-
----
-
-## 📬 Contact
-
-**Rohith Reddy Bethi**
-Email: **[rohithreddy3103@gmail.com](mailto:rohithreddy3103@gmail.com)**
-LinkedIn: linkedin.com/in/rohithreddy3103
-
-Project experience and metrics reflect the original work described in my resume.&#x20;
-
----
-
-## 📝 License
-
-This project is released under your chosen license (e.g., MIT).
-
-> If you want others to **ask permission before using** your code/data, consider a **restrictive license** (e.g., “All Rights Reserved” notice in the repo) or a **custom license** stating “No redistribution/use without written consent.” If you prefer open source with attribution and same-license sharing, use **GPL-3.0**; for permissive use with credit, **MIT**.
-
----
-
-### How to Add the Sample Dataset Note in Your Repo
-
-* Create `data/sample/...` folders with a couple of files per class.
-* Add this line to the top of your `README.md`:
-
-> **Sample dataset only. For full dataset and splits, contact: [rohithreddy3103@gmail.com](mailto:rohithreddy3103@gmail.com).**
+See `LICENSE.txt` for details.
